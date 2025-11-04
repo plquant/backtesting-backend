@@ -232,6 +232,14 @@ async def startup_event():
     try:
         print("\n⏳ Loading stock data from master_data.csv...")
         raw_data = load_data()
+        if raw_data is None:
+            print("⚠️  Starting without data - upload data files to enable full functionality")
+            # Initialize empty structures
+            filtered_data = None
+            benchmark_data = None
+            factor_categories = {}
+            sector_data = None
+            return  # Don't crash, just return
         print("✓ Stock data loaded successfully!")
         
         print("\n⏳ Categorizing factors...")
@@ -823,16 +831,37 @@ async def run_what_if_simulation(params: Dict[str, Any]):
 # ============================================================================
 
 def load_data():
-    """Load stock data from master_data.csv"""
+      """Load stock data from CSV"""
+    print("="*70)
+    print("LOADING DATA FROM master_data.csv")
+    print("="*70)
+    
+    # Check multiple possible locations
+    possible_paths = [
+        '/mnt/data/master_data.csv',  # Render disk
+        'master_data.csv',             # Local/same directory
+        './master_data.csv',           # Explicit current directory
+    ]
+    
+    csv_path = None
+    for path in possible_paths:
+        if os.path.exists(path):
+            csv_path = path
+            print(f"✓ Found data file at: {path}")
+            break
+    
+    if csv_path is None:
+        print("⚠️  WARNING: master_data.csv not found in any location!")
+        print("   The API will start but data endpoints won't work until data is uploaded.")
+        return None  # Return None instead of crashing
+    
     try:
-        print("\n" + "="*70)
-        print("LOADING DATA FROM master_data.csv")
-        print("="*70)
-        
-        if not os.path.exists('master_data.csv'):
-            raise FileNotFoundError(
-                "master_data.csv not found! Please ensure your CSV file is in the same directory as main.py"
-            )
+        df = pd.read_csv(csv_path)
+        print(f"✓ Loaded {len(df)} rows of data")
+        return df
+    except Exception as e:
+        print(f"❌ Error loading data: {str(e)}")
+        return None
         
         print("\n📂 Reading master_data.csv...")
         start_time = time.time()
